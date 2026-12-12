@@ -1,4 +1,4 @@
-// Runs only after the user grants the optional debugger permission in the popup.
+// Used only for a failed Play after the browser grants the debugger permission.
 globalThis.remotePlayWithGesture = async (tabId, frameId) => {
   let frame;
   try { frame = await chrome.webNavigation.getFrame({tabId, frameId}); }

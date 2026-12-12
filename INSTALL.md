@@ -38,7 +38,7 @@ Los reproductores de JKAnime se detectan automáticamente. Si eliges un servidor
 
 ## Iniciar un capítulo desde el móvil
 
-Algunos servidores exigen un primer gesto dentro de su reproductor. Para poder iniciar ese primer Play desde el móvil, abre la extensión y pulsa **Activar inicio remoto**. Acepta el permiso opcional de depuración de pestañas. La extensión lo usa solo cuando el Play normal falla, sobre la pestaña de JKAnime, y se desconecta al terminar el intento. Brave o Chrome mostrarán un aviso temporal durante ese intento.
+Algunos servidores exigen un primer gesto dentro de su reproductor. Para poder iniciar ese primer Play desde el móvil, acepta el permiso de depuración de pestañas al cargar o actualizar la extensión en Brave o Chrome. La extensión lo usa solo cuando el Play normal falla, sobre la pestaña de JKAnime, y se desconecta al terminar el intento. El navegador mostrará un aviso temporal durante ese intento.
 
 Si el servidor no permite iniciarlo, la app mostrará el error. El permiso de inicio remoto no sustituye al permiso del servidor externo descrito arriba.
 

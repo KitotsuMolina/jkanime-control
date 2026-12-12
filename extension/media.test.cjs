@@ -125,6 +125,41 @@ test('el primer Play usa el gesto remoto y comunica un fallo al móvil', async (
   assert.equal(lastState.error, 'El reproductor rechazó el inicio.');
 });
 
+test('el primer Play espera al marco nuevo antes de consumir la orden', async () => {
+  let onMessage;
+  let first = true;
+  let lastState;
+  const delivered = [];
+  const event = () => ({addListener: () => {}});
+  const chrome = {
+    runtime: {onInstalled: event(), onStartup: event(), onMessage: {addListener: callback => { onMessage = callback; }}},
+    tabs: {onActivated: event(), onRemoved: event(), sendMessage: async (...args) => {
+      delivered.push(args); return {ok: true};
+    }},
+    webNavigation: {onCommitted: event(), onCompleted: event()},
+    storage: {local: {get: async () => ({address: '192.168.1.2:8765', token: 'test'})}}
+  };
+  vm.runInNewContext(fs.readFileSync(__dirname + '/background.js', 'utf8'), {
+    chrome, AbortController, setTimeout, clearTimeout, URL, importScripts: () => {},
+    fetch: async (_url, options) => {
+      lastState = JSON.parse(options.body).state;
+      const commands = first ? [{type: 'player', action: 'play'}] : [];
+      first = false;
+      return {ok: true, json: async () => ({commands})};
+    }
+  });
+  const sender = {tab: {id: 7, url: 'https://jkanime.net/serie/2/', active: true}, frameId: 2};
+  const pageState = {player: {available: false}, error: 'Este servidor no permite controlar el reproductor desde la extensión.'};
+  onMessage({type: 'JK_STATE', state: pageState}, {...sender, frameId: 0});
+  setTimeout(() => onMessage({type: 'JK_MEDIA_STATE', state: {available: true, paused: true}}, sender), 50);
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0][2].frameId, 2);
+  onMessage({type: 'JK_STATE', state: pageState}, {...sender, frameId: 0});
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(lastState.error, '');
+});
+
 test('pantalla completa amplía el reproductor y restaura la ventana', async () => {
   let onMessage;
   let windowState = 'maximized';

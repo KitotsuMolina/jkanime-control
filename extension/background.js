@@ -49,6 +49,14 @@ const mediaFor = tabId => {
     .sort((a, b) => (Number(a[1].state.paused) - Number(b[1].state.paused)) ||
       (Number(b[0] !== 0) - Number(a[0] !== 0)) || (b[1].seen - a[1].seen))[0] || null;
 };
+async function waitForMedia(tabId) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const media = mediaFor(tabId);
+    if (media) return media;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  return mediaFor(tabId);
+}
 async function activateExistingTabs() {
   const tabs = await chrome.tabs.query({url: ['https://jkanime.net/*', 'https://jkanime.ro/*']});
   for (const tab of tabs) {
@@ -106,7 +114,9 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     const frames = mediaByTab.get(sender.tab.id) || new Map();
     frames.set(sender.frameId, {state: message.state, seen: Date.now()});
     mediaByTab.set(sender.tab.id, frames);
-    if (!message.state.paused) playerErrors.delete(sender.tab.id);
+    if (!message.state.paused ||
+        playerErrors.get(sender.tab.id) === 'Este servidor no permite controlar el reproductor desde la extensión.')
+      playerErrors.delete(sender.tab.id);
     return;
   }
   if (message.type !== 'JK_STATE' || sender.frameId !== 0 || inFlight) return;
@@ -124,6 +134,7 @@ async function sync(state, tabId) {
   try {
     const media = mediaFor(tabId);
     if (media) state.player = media[1].state;
+    if (media && state.error === 'Este servidor no permite controlar el reproductor desde la extensión.') state.error = '';
     if (playerErrors.has(tabId)) state.error = playerErrors.get(tabId);
     const response = await fetch('http://' + address + '/sync', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -138,7 +149,8 @@ async function sync(state, tabId) {
           continue;
         }
         if (command.type === 'player') {
-          const currentMedia = mediaFor(tabId);
+          const starting = command.action === 'play' || command.action === 'toggle';
+          const currentMedia = mediaFor(tabId) || (starting ? await waitForMedia(tabId) : null);
           if (currentMedia) {
             const [frameId, item] = currentMedia;
             let reply;
@@ -146,24 +158,20 @@ async function sync(state, tabId) {
             catch (_) { /* The frame may have navigated. Try the JKAnime page below. */ }
             if (reply?.ok) { playerErrors.delete(tabId); continue; }
             if (reply && !reply.missing) {
-              if ((command.action === 'play' || (command.action === 'toggle' && item.state.paused)) &&
-                  await chrome.permissions.contains({permissions: ['debugger']})) {
+              if (command.action === 'play' || (command.action === 'toggle' && item.state.paused)) {
                 const started = await remotePlayWithGesture(tabId, frameId);
                 if (started.ok) { playerErrors.delete(tabId); continue; }
                 reply = started;
               }
               const host = item.state.host || 'este servidor';
-              playerErrors.set(tabId, reply.name === 'NotAllowedError' ?
-                `El navegador bloqueó el primer Play en ${host}. Abre la extensión y activa «Inicio remoto» para permitirlo.` :
-                reply.error || 'No se pudo controlar el reproductor.');
+              playerErrors.set(tabId, reply.error || `No se pudo controlar el reproductor en ${host}.`);
               continue;
             }
           }
           const fallback = await chrome.tabs.sendMessage(tabId, {type: 'JK_COMMAND', command}, {frameId: 0});
           if (fallback?.ok) playerErrors.delete(tabId);
           else if ((command.action === 'play' || command.action === 'toggle') &&
-                   fallback?.error !== 'Este servidor no permite controlar el reproductor desde la extensión.' &&
-                   await chrome.permissions.contains({permissions: ['debugger']})) {
+                   fallback?.error !== 'Este servidor no permite controlar el reproductor desde la extensión.') {
             const started = await remotePlayWithGesture(tabId, 0);
             if (started.ok) playerErrors.delete(tabId);
             else playerErrors.set(tabId, started.error);
