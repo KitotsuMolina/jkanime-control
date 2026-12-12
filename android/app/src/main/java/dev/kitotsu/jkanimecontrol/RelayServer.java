@@ -102,7 +102,7 @@ final class RelayServer {
                 respond(socket, 200, "text/html; charset=utf-8", html);
             } else if (method.equals("GET") && path.equals("/state") && local) {
                 JSONObject result = new JSONObject();
-                result.put("state", state); result.put("online", System.currentTimeMillis() - lastSeen < 5000);
+                result.put("state", state); result.put("online", System.currentTimeMillis() - lastSeen < 12000);
                 result.put("address", localAddress());
                 respond(socket, 200, "application/json", result.toString());
             } else if (method.equals("POST") && path.equals("/command") && local &&

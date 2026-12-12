@@ -117,3 +117,18 @@ document.getElementById('enableExternal').addEventListener('click', async () => 
     status.textContent = 'No se pudo acceder al servidor actual: ' + (error.message || String(error));
   }
 });
+const remotePlayButton = document.getElementById('enableRemotePlay');
+chrome.permissions.contains({permissions: ['debugger']}).then(enabled => {
+  if (enabled) { remotePlayButton.textContent = 'Inicio remoto activado'; remotePlayButton.disabled = true; }
+});
+remotePlayButton.addEventListener('click', async () => {
+  try {
+    const granted = await chrome.permissions.request({permissions: ['debugger']});
+    if (!granted) { status.textContent = 'No se concedió el permiso de inicio remoto.'; return; }
+    remotePlayButton.textContent = 'Inicio remoto activado';
+    remotePlayButton.disabled = true;
+    status.textContent = 'Listo. Si Brave bloquea el primer Play, la extensión intentará iniciarlo desde el móvil.';
+  } catch (error) {
+    status.textContent = 'No se pudo activar el inicio remoto: ' + (error.message || String(error));
+  }
+});

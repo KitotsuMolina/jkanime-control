@@ -53,7 +53,7 @@ function render(){
   $('serverSection').hidden=!(state.servers||[]).length;
   const player=$('player');player.replaceChildren();
   if(state.player?.available){
-    const row=node('div','', 'row');row.append(action(state.player.paused?'▶ Reproducir':'❚❚ Pausar',{type:'player',action:'toggle'},'primary'));player.append(row);
+    const row=node('div','', 'row');row.append(action(state.player.paused?'▶ Reproducir':'❚❚ Pausar',{type:'player',action:state.player.paused?'play':'pause'},'primary'));player.append(row);
     const lock=node('button',timelineUnlocked?'Bloquear saltos de tiempo':'Desbloquear saltos de tiempo');lock.style.width='100%';lock.style.marginTop='12px';lock.onclick=()=>{timelineUnlocked=!timelineUnlocked;render()};player.append(lock);
     if(!timelineUnlocked)player.append(node('p','La barra y los saltos de tiempo están bloqueados para evitar cambios accidentales.','hint'));
     const time=node('div',clock(state.player.time)+' / '+clock(state.player.duration),'time-readout');time.id='playerTime';player.append(time);

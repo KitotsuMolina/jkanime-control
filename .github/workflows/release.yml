@@ -31,7 +31,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Probar extensión
-        run: node --test extension/media.test.cjs
+        run: node --test extension/media.test.cjs tests/remote_play.test.js
 
       - name: Recuperar clave de firma
         env:

@@ -15,6 +15,7 @@ El proyecto incluye un icono original en [`assets/app-logo.png`](assets/app-logo
 - Leer en la app los comentarios de JKAnime para la página actual.
 - Ir a Inicio, Directorio u Horario web; volver, recargar y desplazar la página.
 - Reproducir, pausar, mover la barra de progreso, saltar 10 segundos o 1 minuto y buscar un minuto y segundo exactos.
+- Iniciar el primer Play de un capítulo desde el móvil con el permiso opcional **Inicio remoto** cuando el navegador exige un gesto en el reproductor.
 - Bloquear por defecto la barra y los saltos de tiempo; desbloquearlos desde el móvil cuando quieras usarlos.
 - Bloquear por defecto los cambios de servidor y las opciones de Navegador; cada sección se desbloquea por separado.
 - Bloquear por defecto la selección y la paginación de capítulos.

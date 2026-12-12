@@ -189,9 +189,20 @@
         catch (_) {}
       }
       if (!video) throw new Error('Este servidor no permite controlar el reproductor desde la extensión.');
-      if (command.action === 'toggle') video.paused ? await video.play() : video.pause();
+      if (command.action === 'play' || (command.action === 'toggle' && video.paused)) {
+        let timer;
+        try {
+          await Promise.race([video.play(), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('El vídeo aún no está listo.')), 4000);
+          })]);
+        } finally { clearTimeout(timer); }
+      } else if (command.action === 'pause' || command.action === 'toggle') video.pause();
       else if (command.action === 'seek' && Number.isFinite(Number(command.value))) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, Number(command.value)));
+      else if (command.action === 'skip' && Number.isFinite(Number(command.value))) video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + Number(command.value)));
       else if (command.action === 'volume' && Number.isFinite(Number(command.value))) video.volume = Math.max(0, Math.min(1, Number(command.value)));
+      else if (command.action === 'mute') video.muted = !video.muted;
+      else if (command.action === 'rate' && Number.isFinite(Number(command.value))) video.playbackRate = Math.max(0.25, Math.min(4, Number(command.value)));
+      else throw new Error('Acción del reproductor no válida.');
     }
   };
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

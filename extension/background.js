@@ -1,6 +1,8 @@
+importScripts('remote_play.js');
 let targetTabId = null;
 let inFlight = false;
 const mediaByTab = new Map();
+const playerErrors = new Map();
 const isJk = url => /^https:\/\/jkanime\.(net|ro)\//.test(url || '');
 const fullscreenKey = tabId => 'fullscreen_' + tabId;
 async function restoreWindow(tabId) {
@@ -72,12 +74,14 @@ chrome.tabs.onActivated.addListener(async ({tabId}) => {
 chrome.tabs.onRemoved.addListener(tabId => {
   if (targetTabId === tabId) targetTabId = null;
   mediaByTab.delete(tabId);
+  playerErrors.delete(tabId);
   restoreWindow(tabId).catch(() => {});
 });
 chrome.webNavigation.onCommitted.addListener(details => {
   const frames = mediaByTab.get(details.tabId);
   if (details.frameId === 0) {
     mediaByTab.delete(details.tabId);
+    playerErrors.delete(details.tabId);
     restoreWindow(details.tabId).catch(() => {});
   }
   else frames?.delete(details.frameId);
@@ -102,6 +106,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     const frames = mediaByTab.get(sender.tab.id) || new Map();
     frames.set(sender.frameId, {state: message.state, seen: Date.now()});
     mediaByTab.set(sender.tab.id, frames);
+    if (!message.state.paused) playerErrors.delete(sender.tab.id);
     return;
   }
   if (message.type !== 'JK_STATE' || sender.frameId !== 0 || inFlight) return;
@@ -119,6 +124,7 @@ async function sync(state, tabId) {
   try {
     const media = mediaFor(tabId);
     if (media) state.player = media[1].state;
+    if (playerErrors.has(tabId)) state.error = playerErrors.get(tabId);
     const response = await fetch('http://' + address + '/sync', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({token, state}), signal: controller.signal
@@ -131,10 +137,38 @@ async function sync(state, tabId) {
           await setPlayerFullscreen(tabId, Boolean(command.value));
           continue;
         }
-        if (command.type === 'player' && mediaFor(tabId)) {
-          const [frameId] = mediaFor(tabId);
-          const reply = await chrome.tabs.sendMessage(tabId, {type: 'JK_PLAYER_COMMAND', command}, {frameId});
-          if (reply?.ok) continue;
+        if (command.type === 'player') {
+          const currentMedia = mediaFor(tabId);
+          if (currentMedia) {
+            const [frameId, item] = currentMedia;
+            let reply;
+            try { reply = await chrome.tabs.sendMessage(tabId, {type: 'JK_PLAYER_COMMAND', command}, {frameId}); }
+            catch (_) { /* The frame may have navigated. Try the JKAnime page below. */ }
+            if (reply?.ok) { playerErrors.delete(tabId); continue; }
+            if (reply && !reply.missing) {
+              if ((command.action === 'play' || (command.action === 'toggle' && item.state.paused)) &&
+                  await chrome.permissions.contains({permissions: ['debugger']})) {
+                const started = await remotePlayWithGesture(tabId, frameId);
+                if (started.ok) { playerErrors.delete(tabId); continue; }
+                reply = started;
+              }
+              const host = item.state.host || 'este servidor';
+              playerErrors.set(tabId, reply.name === 'NotAllowedError' ?
+                `El navegador bloqueó el primer Play en ${host}. Abre la extensión y activa «Inicio remoto» para permitirlo.` :
+                reply.error || 'No se pudo controlar el reproductor.');
+              continue;
+            }
+          }
+          const fallback = await chrome.tabs.sendMessage(tabId, {type: 'JK_COMMAND', command}, {frameId: 0});
+          if (fallback?.ok) playerErrors.delete(tabId);
+          else if ((command.action === 'play' || command.action === 'toggle') &&
+                   fallback?.error !== 'Este servidor no permite controlar el reproductor desde la extensión.' &&
+                   await chrome.permissions.contains({permissions: ['debugger']})) {
+            const started = await remotePlayWithGesture(tabId, 0);
+            if (started.ok) playerErrors.delete(tabId);
+            else playerErrors.set(tabId, started.error);
+          } else playerErrors.set(tabId, fallback?.error || 'No se pudo iniciar el reproductor.');
+          continue;
         }
         await chrome.tabs.sendMessage(tabId, {type: 'JK_COMMAND', command}, {frameId: 0});
       }

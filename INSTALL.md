@@ -36,6 +36,12 @@ La barra de tiempo, los servidores, las opciones de Navegador y la selección de
 
 Los reproductores de JKAnime se detectan automáticamente. Si eliges un servidor externo y no aparecen los controles de vídeo, pulsa **Activar controles del servidor actual** en la extensión y acepta el permiso para el dominio indicado. Algunos servidores no exponen un vídeo HTML que el navegador permita controlar.
 
+## Iniciar un capítulo desde el móvil
+
+Algunos servidores exigen un primer gesto dentro de su reproductor. Para poder iniciar ese primer Play desde el móvil, abre la extensión y pulsa **Activar inicio remoto**. Acepta el permiso opcional de depuración de pestañas. La extensión lo usa solo cuando el Play normal falla, sobre la pestaña de JKAnime, y se desconecta al terminar el intento. Brave o Chrome mostrarán un aviso temporal durante ese intento.
+
+Si el servidor no permite iniciarlo, la app mostrará el error. El permiso de inicio remoto no sustituye al permiso del servidor externo descrito arriba.
+
 ## Comprobar descargas
 
 Cada release incluye `SHA256SUMS`. En Linux o macOS, guarda los tres archivos en la misma carpeta y ejecuta `sha256sum -c SHA256SUMS` para comprobar los dos paquetes.
