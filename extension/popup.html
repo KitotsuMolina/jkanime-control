@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:14px system-ui,sans-serif;background:#101827;color:#edf4ff;width:320px;padding:18px;margin:0}h1{font-size:19px;margin:0 0 8px;display:flex;align-items:center;gap:8px}h1 img{width:30px;height:30px;border-radius:7px}p{color:#aab8ca;line-height:1.4}label{display:block;margin:14px 0 5px}input{box-sizing:border-box;width:100%;padding:10px;background:#1d2b3d;color:#fff;border:1px solid #53677e;border-radius:8px}button{width:100%;margin-top:12px;padding:11px;background:#43bfe8;color:#061722;border:0;border-radius:8px;font-weight:700;cursor:pointer}button.secondary{background:#263e57;color:#e8f7ff}#qrPanel{margin:12px auto;text-align:center}#qr{background:white;padding:10px;border-radius:10px;display:inline-block}#qr svg{display:block;width:220px;height:220px}#status{min-height:20px}.divider{text-align:center;border-top:1px solid #42546a;margin-top:18px;padding-top:12px}
+</style></head><body>
+<h1><img src="icon48.png" alt="">JKAnime Control</h1><p>Abre la app en el móvil y escanea este QR con su botón «Escanear QR».</p>
+<button id="showQr">Mostrar QR</button><div id="qrPanel" hidden><div id="qr"></div><p id="qrHint">Esperando al móvil…</p><button id="newQr" class="secondary">Generar QR nuevo</button></div>
+<p class="divider">O conecta manualmente</p>
+<label for="address">Dirección del móvil</label><input id="address" placeholder="192.168.1.42:8765" autocomplete="off">
+<label for="token">Código de emparejamiento</label><input id="token" placeholder="Código de la app" autocomplete="off">
+<button id="save">Conectar</button><p id="status" role="status"></p>
+<button id="enableExternal" class="secondary">Activar controles del servidor actual</button>
+<p>Si el vídeo usa un servidor externo, pulsa este botón y acepta el permiso para ese servidor.</p>
+<script src="vendor/qrcode.js"></script><script src="popup.js"></script></body></html>

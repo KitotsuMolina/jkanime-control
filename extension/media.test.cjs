@@ -1,0 +1,99 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+test('el marco informa del vídeo y ejecuta los controles', async () => {
+  const video = {
+    paused: true, readyState: 4, currentTime: 30, duration: 120,
+    volume: 1, muted: false, playbackRate: 1, seekable: {length: 1},
+    getClientRects: () => [1],
+    play: async function () { this.paused = false; },
+    pause: function () { this.paused = true; }
+  };
+  let listener;
+  const reports = [];
+  const context = {
+    document: {querySelectorAll: () => [video], addEventListener: () => {}},
+    chrome: {runtime: {
+      onMessage: {addListener: callback => { listener = callback; }},
+      sendMessage: async message => { reports.push(message); }
+    }},
+    setInterval: () => {}
+  };
+  vm.runInNewContext(fs.readFileSync(__dirname + '/media_frame.js', 'utf8'), context);
+  const command = data => new Promise(resolve => listener({type: 'JK_PLAYER_COMMAND', command: data}, {}, resolve));
+  assert.equal(reports[0].state.time, 30);
+  assert.equal((await command({action: 'toggle'})).ok, true);
+  assert.equal(video.paused, false);
+  await command({action: 'seek', value: 73});
+  await command({action: 'skip', value: -10});
+  assert.equal(video.currentTime, 63);
+  await command({action: 'volume', value: 0.4});
+  await command({action: 'mute'});
+  await command({action: 'rate', value: 1.5});
+  assert.equal(video.volume, 0.4);
+  assert.equal(video.muted, true);
+  assert.equal(video.playbackRate, 1.5);
+});
+
+test('el estado y las órdenes del móvil llegan al marco del vídeo', async () => {
+  let onMessage;
+  let sentState;
+  const delivered = [];
+  const event = () => ({addListener: () => {}});
+  const chrome = {
+    runtime: {onInstalled: event(), onStartup: event(), onMessage: {addListener: callback => { onMessage = callback; }}},
+    tabs: {onActivated: event(), onRemoved: event(), sendMessage: async (...args) => { delivered.push(args); return {ok: true}; }},
+    webNavigation: {onCommitted: event(), onCompleted: event()},
+    storage: {local: {get: async () => ({address: '192.168.1.2:8765', token: 'test'})}}
+  };
+  const context = {chrome, AbortController, setTimeout, clearTimeout, URL,
+    fetch: async (_url, options) => {
+      sentState = JSON.parse(options.body).state;
+      return {ok: true, json: async () => ({commands: [{type: 'player', action: 'seek', value: 73}]})};
+    }};
+  vm.runInNewContext(fs.readFileSync(__dirname + '/background.js', 'utf8'), context);
+  const sender = {tab: {id: 7, url: 'https://jkanime.net/serie/1/', active: true}, frameId: 2};
+  onMessage({type: 'JK_MEDIA_STATE', state: {available: true, time: 30, paused: false}}, sender);
+  onMessage({type: 'JK_STATE', state: {player: {available: false}}}, {...sender, frameId: 0});
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(sentState.player.time, 30);
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0][2].frameId, 2);
+  assert.equal(delivered[0][1].command.value, 73);
+});
+
+test('pantalla completa amplía el reproductor y restaura la ventana', async () => {
+  let onMessage;
+  let windowState = 'maximized';
+  let nextCommand = {type: 'player', action: 'fullscreen', value: true};
+  const saved = {};
+  const delivered = [];
+  const event = () => ({addListener: () => {}});
+  const chrome = {
+    runtime: {onInstalled: event(), onStartup: event(), onMessage: {addListener: callback => { onMessage = callback; }}},
+    tabs: {onActivated: event(), onRemoved: event(), get: async () => ({url: 'https://jkanime.net/serie/1/', windowId: 3}),
+      sendMessage: async (...args) => { delivered.push(args); return {ok: true}; }},
+    webNavigation: {onCommitted: event(), onCompleted: event()},
+    storage: {
+      local: {get: async () => ({address: '192.168.1.2:8765', token: 'test'})},
+      session: {get: async key => ({[key]: saved[key]}), set: async items => Object.assign(saved, items),
+        remove: async key => { delete saved[key]; }}
+    },
+    windows: {get: async () => ({state: windowState}), update: async (_id, options) => { windowState = options.state; }}
+  };
+  vm.runInNewContext(fs.readFileSync(__dirname + '/background.js', 'utf8'),
+    {chrome, AbortController, setTimeout, clearTimeout, URL,
+      fetch: async () => ({ok: true, json: async () => ({commands: [nextCommand]})})});
+  const sender = {tab: {id: 7, url: 'https://jkanime.net/serie/1/', active: true}, frameId: 0};
+  onMessage({type: 'JK_STATE', state: {player: {available: true}}}, sender);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(windowState, 'fullscreen');
+  assert.equal(delivered[0][2].frameId, 0);
+  nextCommand = {type: 'player', action: 'fullscreen', value: false};
+  onMessage({type: 'JK_STATE', state: {player: {available: true}}}, sender);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(windowState, 'maximized');
+  assert.equal(delivered[1][1].command.value, false);
+});

@@ -1,0 +1,70 @@
+name: Publicar APK y extensión
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v6
+
+      - name: Configurar Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar Android 37
+        run: sdkmanager 'platforms;android-37' 'build-tools;36.0.0'
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Probar extensión
+        run: node --test extension/media.test.cjs
+
+      - name: Recuperar clave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/jkanime-control.keystore"
+          echo "JK_RELEASE_KEYSTORE=$RUNNER_TEMP/jkanime-control.keystore" >> "$GITHUB_ENV"
+
+      - name: Compilar APK firmado
+        env:
+          JK_BUILD_NUMBER: ${{ github.run_number }}
+          JK_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          JK_RELEASE_KEY_ALIAS: jkanimecontrol
+          JK_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: ./android/gradlew -p android :app:assembleRelease
+
+      - name: Empaquetar APK y extensión
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/jkanime-control-android.apk
+          zip -q -r dist/jkanime-control-extension.zip extension pairing_helper.py run-pairing.sh INSTALL.md -x 'extension/*.test.cjs'
+          cd dist
+          sha256sum jkanime-control-android.apk jkanime-control-extension.zip > SHA256SUMS
+
+      - name: Publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${GITHUB_RUN_NUMBER}" \
+            dist/jkanime-control-android.apk \
+            dist/jkanime-control-extension.zip \
+            dist/SHA256SUMS \
+            --title "JKAnime Control · build ${GITHUB_RUN_NUMBER}" \
+            --notes "APK Android firmado y extensión para Chrome/Brave. Consulta INSTALL.md para instalar y emparejar. Código: ${GITHUB_SHA}." \
+            --latest
