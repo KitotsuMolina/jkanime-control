@@ -3,6 +3,7 @@ let targetTabId = null;
 let inFlight = false;
 const mediaByTab = new Map();
 const playerErrors = new Map();
+const noticeErrors = new Map();
 const isJk = url => /^https:\/\/jkanime\.(net|ro)\//.test(url || '');
 const fullscreenKey = tabId => 'fullscreen_' + tabId;
 async function restoreWindow(tabId) {
@@ -83,6 +84,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
   if (targetTabId === tabId) targetTabId = null;
   mediaByTab.delete(tabId);
   playerErrors.delete(tabId);
+  noticeErrors.delete(tabId);
   restoreWindow(tabId).catch(() => {});
 });
 chrome.webNavigation.onCommitted.addListener(details => {
@@ -90,6 +92,7 @@ chrome.webNavigation.onCommitted.addListener(details => {
   if (details.frameId === 0) {
     mediaByTab.delete(details.tabId);
     playerErrors.delete(details.tabId);
+    noticeErrors.delete(details.tabId);
     restoreWindow(details.tabId).catch(() => {});
   }
   else frames?.delete(details.frameId);
@@ -136,6 +139,9 @@ async function sync(state, tabId) {
     if (media) state.player = media[1].state;
     if (media && state.error === 'Este servidor no permite controlar el reproductor desde la extensión.') state.error = '';
     if (playerErrors.has(tabId)) state.error = playerErrors.get(tabId);
+    const noticeError = noticeErrors.get(tabId);
+    if (noticeError && noticeError.expires > Date.now()) state.error = noticeError.text;
+    else noticeErrors.delete(tabId);
     const response = await fetch('http://' + address + '/sync', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({token, state}), signal: controller.signal
@@ -144,6 +150,14 @@ async function sync(state, tabId) {
     const result = await response.json();
     for (const command of result.commands || []) {
       try {
+        if (command.type === 'playerNotice' && command.action === 'accept') {
+          const tab = await chrome.tabs.get(tabId);
+          const reply = isJk(tab.url) ? await dismissPlayerNotice(tabId) :
+            {ok: false, error: 'Abre un episodio de JKAnime para aceptar el aviso.'};
+          if (reply.ok) noticeErrors.delete(tabId);
+          else noticeErrors.set(tabId, {text: reply.error || 'No se pudo cerrar el aviso.', expires: Date.now() + 8000});
+          continue;
+        }
         if (command.type === 'player' && command.action === 'fullscreen') {
           await setPlayerFullscreen(tabId, Boolean(command.value));
           continue;

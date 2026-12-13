@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JKAnime Control",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Controla una pestaña de JKAnime desde tu Android en la misma red Wi-Fi.",
   "permissions": ["storage", "tabs", "scripting", "webNavigation", "debugger"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],

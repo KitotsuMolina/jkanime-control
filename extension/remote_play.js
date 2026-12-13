@@ -1,10 +1,36 @@
-// Used only for a failed Play after the browser grants the debugger permission.
-globalThis.remotePlayWithGesture = async (tabId, frameId) => {
+// Used only after a command from the paired phone on a JKAnime tab.
+const noticeExpression = '(' + (function () {
+  if (typeof document === 'undefined') return {status: 'other'};
+  const normalize = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const warning = 'este reproductor contiene publicidad y ventanas emergentes ajenas a nosotros';
+  const label = 'aceptar y continuar';
+  const visible = element => element.getClientRects().length > 0 &&
+    element.ownerDocument.defaultView.getComputedStyle(element).visibility !== 'hidden';
+  const buttons = Array.from(document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]'))
+    .filter(element => normalize(element.tagName === 'INPUT' ? element.value : element.textContent) === label && visible(element));
+  for (const button of buttons) {
+    for (let parent = button.parentElement, depth = 0; parent && parent !== document.body && depth < 8; parent = parent.parentElement, depth++) {
+      if (normalize(parent.textContent).includes(warning)) {
+        button.click();
+        return {status: 'clicked'};
+      }
+    }
+    if (buttons.length === 1 && normalize(document.body.innerText).includes(warning)) {
+      button.click();
+      return {status: 'clicked'};
+    }
+  }
+  return {status: 'other'};
+}).toString() + ')()';
+
+globalThis.remotePlayWithGesture = async (tabId, frameId, mode = 'play') => {
   let frame;
-  try { frame = await chrome.webNavigation.getFrame({tabId, frameId}); }
-  catch (_) { /* The player may have navigated. */ }
+  if (mode === 'play') {
+    try { frame = await chrome.webNavigation.getFrame({tabId, frameId}); }
+    catch (_) { /* The player may have navigated. */ }
+  }
   const frameUrl = frame?.url;
-  if (!frameUrl || !/^https?:\/\//.test(frameUrl))
+  if (mode === 'play' && (!frameUrl || !/^https?:\/\//.test(frameUrl)))
     return {ok: false, error: 'El reproductor cambió de página. Espera un momento y vuelve a pulsar Reproducir.'};
 
   const root = {tabId};
@@ -44,7 +70,7 @@ globalThis.remotePlayWithGesture = async (tabId, frameId) => {
       if (enabling.length === processed) break;
     }
 
-    const expression = `
+    const expression = mode === 'notice' ? noticeExpression : `
       (async () => {
         if (typeof document === 'undefined' || location.href.split('#')[0] !== ${JSON.stringify(frameUrl.split('#')[0])})
           return {status: 'other'};
@@ -74,11 +100,13 @@ globalThis.remotePlayWithGesture = async (tabId, frameId) => {
           awaitPromise: true, returnByValue: true
         });
         const value = result.result?.value;
-        if (value?.status === 'playing') return {ok: true};
+        if (value?.status === (mode === 'notice' ? 'clicked' : 'playing')) return {ok: true};
         if (value?.status === 'error') lastError = value.error;
       } catch (_) { /* A frame may navigate while the command is in flight. */ }
     }
-    return {ok: false, error: lastError || 'No se pudo iniciar el vídeo en el servidor actual.'};
+    return {ok: false, error: lastError || (mode === 'notice' ?
+      'No se encontró el aviso «Aceptar y Continuar» en el reproductor actual.' :
+      'No se pudo iniciar el vídeo en el servidor actual.')};
   } catch (error) {
     return {ok: false, error: 'El navegador no permitió activar la pestaña: ' + (error.message || String(error))};
   } finally {
@@ -86,3 +114,4 @@ globalThis.remotePlayWithGesture = async (tabId, frameId) => {
     chrome.debugger.onEvent.removeListener(onEvent);
   }
 };
+globalThis.dismissPlayerNotice = tabId => globalThis.remotePlayWithGesture(tabId, 0, 'notice');

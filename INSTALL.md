@@ -42,6 +42,8 @@ Algunos servidores exigen un primer gesto dentro de su reproductor. Para poder i
 
 Si el servidor no permite iniciarlo, la app mostrará el error. El permiso de inicio remoto no sustituye al permiso del servidor externo descrito arriba.
 
+Si aparece el aviso de publicidad con **Aceptar y Continuar** sobre el reproductor, pulsa el botón del mismo nombre en la sección **Aviso del reproductor** de la app. La extensión solo pulsa ese botón cuando encuentra también el texto del aviso mostrado por JKAnime.
+
 ## Comprobar descargas
 
 Cada release incluye `SHA256SUMS`. En Linux o macOS, guarda los tres archivos en la misma carpeta y ejecuta `sha256sum -c SHA256SUMS` para comprobar los dos paquetes.

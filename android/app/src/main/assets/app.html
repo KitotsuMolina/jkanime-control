@@ -10,6 +10,7 @@
 <section id="view-control"><div class="card"><div class="muted">Ahora en el navegador</div><div class="now"><img id="animeImage" hidden alt="Portada del anime"><div><div id="animeTitle" class="title">Esperando JKAnime…</div><div id="episodeLabel" class="muted"></div><div id="pageLink" class="hint"></div></div></div></div>
 <div class="card"><h2>Navegador</h2><button id="browserLock" style="width:100%;margin-bottom:12px">Desbloquear navegador</button><div class="grid" id="navigation"></div></div>
 <div id="serverSection" class="card"><h2>Servidores</h2><button id="serverLock" style="width:100%;margin-bottom:12px">Desbloquear servidores</button><div id="servers" class="grid"></div></div>
+<div id="noticeSection" class="card"><h2>Aviso del reproductor</h2><p class="hint">Si aparece el mensaje de publicidad en el portátil, puedes aceptarlo desde aquí.</p><button id="acceptPlayerNotice" class="primary" style="width:100%">Aceptar y Continuar</button></div>
 <div id="playerSection" class="card"><h2>Reproductor</h2><div id="player"></div></div>
 <div id="screenSection" class="card"><h2>Pantalla del portátil</h2><div id="screenControl"></div></div>
 <div class="card"><h2>Capítulos</h2><button id="chapterLock" style="width:100%;margin-bottom:12px">Desbloquear capítulos</button><div class="row"><button id="prevPage">‹ Página</button><span id="pageNumber" style="text-align:center;flex:0 0 90px">1 / 1</span><button id="nextPage">Página ›</button></div><div id="episodes" class="epgrid" style="margin-top:12px"></div></div></section>
@@ -35,6 +36,7 @@ updateBrowserLock();
 $('browserLock').onclick=()=>{browserUnlocked=!browserUnlocked;updateBrowserLock()};
 $('serverLock').onclick=()=>{serversUnlocked=!serversUnlocked;render()};
 $('chapterLock').onclick=()=>{chaptersUnlocked=!chaptersUnlocked;render()};
+$('acceptPlayerNotice').onclick=()=>send({type:'playerNotice',action:'accept'});
 async function send(command){try{const r=await fetch('/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});if(!r.ok)throw Error('No se pudo enviar la acción.');$('flash').textContent='';}catch(e){$('flash').textContent=e.message}}
 function showTab(name){tab=name;for(const key of ['control','search','schedule','comments','pair'])$('view-'+key).hidden=key!==name;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));window.scrollTo(0,0);if(name==='schedule'&&!(state.schedule||[]).length)send({type:'schedule'});render()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
@@ -51,6 +53,7 @@ function render(){
   $('flash').textContent=state.error||'';
   const servers=$('servers');servers.replaceChildren();$('serverLock').textContent=serversUnlocked?'Bloquear servidores':'Desbloquear servidores';for(const s of state.servers||[]){const button=node('button',s.name,s.active?'active':'');button.disabled=!serversUnlocked;button.onclick=()=>{serversUnlocked=false;send({type:'server',id:s.id});render()};servers.append(button)}
   $('serverSection').hidden=!(state.servers||[]).length;
+  $('noticeSection').hidden=state.kind!=='episode';
   const player=$('player');player.replaceChildren();
   if(state.player?.available){
     const row=node('div','', 'row');row.append(action(state.player.paused?'▶ Reproducir':'❚❚ Pausar',{type:'player',action:state.player.paused?'play':'pause'},'primary'));player.append(row);

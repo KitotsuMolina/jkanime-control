@@ -160,6 +160,28 @@ test('el primer Play espera al marco nuevo antes de consumir la orden', async ()
   assert.equal(lastState.error, '');
 });
 
+test('la orden de aceptar aviso llega al reproductor desde el móvil', async () => {
+  let onMessage;
+  let dismissedTab;
+  const event = () => ({addListener: () => {}});
+  const chrome = {
+    runtime: {onInstalled: event(), onStartup: event(), onMessage: {addListener: callback => { onMessage = callback; }}},
+    tabs: {onActivated: event(), onRemoved: event(), get: async () => ({url: 'https://jkanime.net/serie/2/'})},
+    webNavigation: {onCommitted: event(), onCompleted: event()},
+    storage: {local: {get: async () => ({address: '192.168.1.2:8765', token: 'test'})}}
+  };
+  vm.runInNewContext(fs.readFileSync(__dirname + '/background.js', 'utf8'), {
+    chrome, AbortController, setTimeout, clearTimeout, URL, importScripts: () => {},
+    dismissPlayerNotice: async tabId => { dismissedTab = tabId; return {ok: true}; },
+    fetch: async () => ({ok: true, json: async () =>
+      ({commands: [{type: 'playerNotice', action: 'accept'}]})})
+  });
+  const sender = {tab: {id: 7, url: 'https://jkanime.net/serie/2/', active: true}, frameId: 0};
+  onMessage({type: 'JK_STATE', state: {kind: 'episode'}}, sender);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(dismissedTab, 7);
+});
+
 test('pantalla completa amplía el reproductor y restaura la ventana', async () => {
   let onMessage;
   let windowState = 'maximized';
